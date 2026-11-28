@@ -11,6 +11,7 @@ import { isAuthError, put, useGroup, useMe } from '../lib/data';
 import { forgetGroup, rememberGroup, seen, tokens } from '../lib/storage';
 import { confetti } from '../components/confetti';
 import { Icon } from '../components/Icon';
+import { Dialog } from '../components/Dialog';
 
 export function Join({ gid }: { gid: string }) {
   useScreenMeta({ back: null, step: 1, steps: 4 });
@@ -160,6 +161,8 @@ export function Home({ gid }: { gid: string }) {
   const { data, error, reload } = useMe(gid);
   const pid = data?.me.id;
   const [tour, setTour] = useState<number | null>(null);
+  // notificación al entrar: el sorteo ya se hizo y todavía no descubre a su amigo
+  const [notice, setNotice] = useState(false);
   const revealed = pid ? seen.has(`reveal:${gid}:${pid}`) : false;
   const drawn = !!data?.group.drawn;
   const wishes = data?.wishlist.length ?? 0;
@@ -208,9 +211,13 @@ export function Home({ gid }: { gid: string }) {
   useEffect(() => {
     if (!data) return;
     const tourKey = `tour:${gid}:${data.me.id}`;
-    if (wasDrawn.current === false && drawn) {
-      say({ text: '¡Ya se hizo el sorteo, weón! Toca el botón pa cachar a quién chucha le regalai.', mood: 'celebrating' });
+    if (drawn && !revealed) {
+      // aviso apenas entra (o apenas se detecta el sorteo) que lo lleva directo a descubrirlo
+      const live = wasDrawn.current === false;
       wasDrawn.current = drawn;
+      setTour(null);
+      setNotice(true);
+      say({ text: live ? '¡Ya se hizo el sorteo, weón! Toca el botón pa cachar a quién chucha le regalai.' : '¡Oye, ya se hizo el sorteo y todavía no cachai a quién le regalai! Dale al botón, weón.', mood: 'celebrating' });
       return;
     }
     wasDrawn.current = drawn;
@@ -308,6 +315,35 @@ export function Home({ gid }: { gid: string }) {
       <p className="fine" data-anim="pop">
         Intercambio el {prettyDate(g.date)}.
       </p>
+      <Dialog
+        open={notice}
+        onClose={() => {
+          setNotice(false);
+          say({ text: n.text, point: '.screen-cta .btn' });
+        }}
+      >
+        <span className="notice-tag">
+          <Icon name="bell" size={16} /> Nueva notificación
+        </span>
+        <span className="notice-gift" aria-hidden="true">
+          <Icon name="gift" size={40} />
+        </span>
+        <p className="dialog-text">¡Ya se hizo el sorteo, {me.name}!</p>
+        <p className="notice-sub">Tu amigo secreto te está esperando. Ábrelo ahora y cacha a quién le regalas.</p>
+        <Btn anim={false} onClick={() => navigate(`/g/${gid}/descubrir`)}>
+          Abrir mi amigo secreto
+        </Btn>
+        <Btn
+          variant="ghost"
+          anim={false}
+          onClick={() => {
+            setNotice(false);
+            say({ text: n.text, point: '.screen-cta .btn' });
+          }}
+        >
+          Después
+        </Btn>
+      </Dialog>
     </Screen>
   );
 }

@@ -12,6 +12,8 @@ const PATHS = {
   arrow: 'M5 12h14M13 6l6 6-6 6',
   back: 'M15 6l-6 6 6 6',
   copy: 'M8 8h12v12H8zM16 8V4H4v12h4',
+  external: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
+  bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4',
   whatsapp: 'M4 20l1.5-4.5A8 8 0 1 1 8.5 18.5z',
 } as const;
 

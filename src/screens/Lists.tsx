@@ -308,7 +308,7 @@ export function TheirList({ gid }: { gid: string }) {
     const n = data.wishlist.length;
     say(
       n
-        ? { text: `Esto es lo que le tinca al ${data.receiver.name}. Toca una opción pa abrirla en la tienda.`, point: '.wishes' }
+        ? { text: `Esto es lo que le tinca al ${data.receiver.name}. Toca Abrir link pa ir a la tienda, o Copiar link pa guardarlo.`, point: '.wishes' }
         : { text: `El flojo culiao del ${data.receiver.name} no ha puesto ni una weá todavía. Vuelve en unos días, o sorpréndelo con algo de hasta ${clp(me.group.budget)}.`, mood: 'thinking' },
     );
   }, [!!data, !!me]); // eslint-disable-line react-hooks/exhaustive-deps

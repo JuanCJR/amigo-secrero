@@ -706,6 +706,34 @@ background: rgba(6, 30, 22, 0.82);
   justify-content: center;
   gap: 4px;
 }
+.notice-tag {
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background: var(--gold);
+  color: var(--dark-text);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.notice-gift {
+  justify-self: center;
+  width: 72px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  background: var(--red);
+  color: #fff;
+}
+.notice-sub {
+  margin: -4px 0 4px;
+  text-align: center;
+  font-size: 16px;
+  color: #4a3a38;
+}
 .dialog-card .btn-ghost {
 color: var(--dark-text);
 border-color: rgba(17, 17, 17, 0.5);
@@ -968,11 +996,63 @@ font-weight: 700;
   font-weight: 800;
   padding: 0 10px;
 }
-.wish-open {
+.wish.has-actions {
+  flex-wrap: wrap;
+}
+.wish-title {
+  color: inherit;
+  text-decoration: none;
+}
+a.wish-title:hover,
+a.wish-title:focus-visible {
+  text-decoration: underline;
+}
+.wish-url {
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--red-d);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
+}
+.wish-actions {
+  flex: 1 0 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.wish-act {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 2px solid var(--dark-text);
+  background: transparent;
+  color: var(--dark-text);
+  font: inherit;
   font-size: 14px;
   font-weight: 800;
-  color: var(--red-d);
-  padding-right: 6px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.wish-act.is-open {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fff;
+}
+.wish-act.is-copied {
+  background: var(--dark-text);
+  color: var(--cream);
 }
 .wish-skeleton .wish-thumb {
   background: #e6d9c0;
