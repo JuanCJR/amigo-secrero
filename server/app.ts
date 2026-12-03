@@ -1,3 +1,4 @@
+import { isPrivateHost, proxyImage } from './imageProxy';
 import { Hono, type Context } from 'hono';
 import type { Store } from './store';
 import { hashPin, randomId, randomInt, seal, unseal, verifyPin } from './crypto';
@@ -123,16 +124,6 @@ function makeDraw(ids: string[]) {
   const map: Record<string, string> = {};
   a.forEach((id, i) => (map[id] = a[(i + 1) % a.length]));
   return map;
-}
-
-function isPrivateHost(host: string) {
-  const h = host.toLowerCase();
-  if (h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal') || !h.includes('.')) return true;
-  if (/^\d+\.\d+\.\d+\.\d+$/.test(h)) {
-    const [a, b] = h.split('.').map(Number);
-    return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
-  }
-  return h.startsWith('[');
 }
 
 function decodeEntities(s: string) {
@@ -582,6 +573,8 @@ export function createApp(store: Store, secret: string) {
     await store.put(`wish:${g.id}:${pid}`, JSON.stringify(list));
     return c.json({ wishlist: list });
   });
+
+  app.get('/img', (c) => proxyImage(c.req.raw));
 
   app.post('/preview', async (c) => {
     const { url } = await c.req.json().catch(() => ({}));
