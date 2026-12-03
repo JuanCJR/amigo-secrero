@@ -156,39 +156,111 @@ function metaContent(html: string, names: string[]) {
   return undefined;
 }
 
+/** Busca la foto del producto en el HTML: Open Graph, Twitter, microdatos y JSON-LD. */
+function findImage(html: string, base: URL) {
+  const candidates: (string | undefined)[] = [
+    metaContent(html, ['og:image:secure_url', 'og:image:url', 'og:image', 'twitter:image', 'twitter:image:src']),
+    html.match(/<link[^>]+rel=["']image_src["'][^>]*href=["']([^"']+)["']/i)?.[1],
+    html.match(/<(?:meta|img|link)[^>]+itemprop=["']image["'][^>]*(?:content|src|href)=["']([^"']+)["']/i)?.[1],
+  ];
+  // JSON-LD (lo usan casi todas las tiendas para Google Shopping)
+  const lds = html.match(/<script[^>]+application\/ld\+json[^>]*>[\s\S]*?<\/script>/gi) || [];
+  const pick = (v: unknown): string | undefined => {
+    if (!v) return undefined;
+    if (typeof v === 'string') return v;
+    if (Array.isArray(v)) return pick(v[0]);
+    if (typeof v === 'object') {
+      const o = v as Record<string, unknown>;
+      return pick(o.url) || pick(o.contentUrl);
+    }
+    return undefined;
+  };
+  const walk = (node: unknown, depth = 0): string | undefined => {
+    if (!node || typeof node !== 'object' || depth > 5) return undefined;
+    if (Array.isArray(node)) {
+      for (const n of node) {
+        const r = walk(n, depth + 1);
+        if (r) return r;
+      }
+      return undefined;
+    }
+    const o = node as Record<string, unknown>;
+    const type = String(o['@type'] || '');
+    if (/Product|ProductGroup|Offer/i.test(type) && o.image) return pick(o.image);
+    for (const k of ['@graph', 'mainEntity', 'itemOffered', 'hasVariant']) {
+      const r = walk(o[k], depth + 1);
+      if (r) return r;
+    }
+    return undefined;
+  };
+  for (const block of lds) {
+    try {
+      const r = walk(JSON.parse(block.replace(/^<script[^>]*>|<\/script>$/gi, '')));
+      if (r) {
+        candidates.push(r);
+        break;
+      }
+    } catch {
+      /* JSON-LD roto: lo ignoramos */
+    }
+  }
+  for (const c of candidates) {
+    if (!c) continue;
+    try {
+      const u = new URL(decodeEntities(c), base);
+      if (u.protocol === 'http:') u.protocol = 'https:';
+      if (u.protocol === 'https:' && !isPrivateHost(u.hostname)) return u.toString();
+    } catch {
+      /* siguiente */
+    }
+  }
+  return undefined;
+}
+
+function findTitle(html: string) {
+  let title = metaContent(html, ['og:title', 'twitter:title']);
+  if (!title) {
+    const m = html.match(/<title[^>]*>([^<]+)<\/title>/i);
+    if (m) title = decodeEntities(m[1]);
+  }
+  return title?.slice(0, 140);
+}
+
+// Algunas tiendas solo entregan la foto a los bots de redes sociales y otras solo a navegadores.
+const PREVIEW_AGENTS = [
+  'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
+  'WhatsApp/2.23.20.0',
+];
+
 export async function fetchPreview(rawUrl: string) {
   const url = new URL(rawUrl);
   const site = url.hostname.replace(/^www\./, '');
-  const base = { site };
-  try {
-    const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), 5000);
-    const res = await fetch(url.toString(), {
-      signal: ctrl.signal,
-      redirect: 'follow',
-      headers: { 'user-agent': 'facebookexternalhit/1.1', accept: 'text/html' },
-    });
-    clearTimeout(t);
-    if (!res.ok || !(res.headers.get('content-type') || '').includes('html')) return base;
-    const html = (await res.text()).slice(0, 600_000);
-    let title = metaContent(html, ['og:title', 'twitter:title']);
-    if (!title) {
-      const m = html.match(/<title[^>]*>([^<]+)<\/title>/i);
-      if (m) title = decodeEntities(m[1]);
+  let title: string | undefined;
+  let image: string | undefined;
+  const started = Date.now();
+  for (const ua of PREVIEW_AGENTS) {
+    if (image || Date.now() - started > 7000) break;
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 4000);
+      const res = await fetch(url.toString(), {
+        signal: ctrl.signal,
+        redirect: 'follow',
+        headers: { 'user-agent': ua, accept: 'text/html,application/xhtml+xml', 'accept-language': 'es-CL,es;q=0.9' },
+      }).finally(() => clearTimeout(t));
+      if (!res.ok || !(res.headers.get('content-type') || '').includes('html')) continue;
+      const html = (await res.text()).slice(0, 1_500_000);
+      const finalUrl = new URL(res.url || url.toString());
+      image = findImage(html, finalUrl);
+      const tt = findTitle(html);
+      // un título como "Access denied" o "Just a moment..." no sirve: preferimos el de la página con foto
+      if (tt && (!title || image)) title = tt;
+    } catch {
+      /* probamos con el siguiente */
     }
-    let image = metaContent(html, ['og:image', 'og:image:secure_url', 'twitter:image']);
-    if (image) {
-      try {
-        image = new URL(image, url).toString();
-        if (!image.startsWith('https://')) image = undefined;
-      } catch {
-        image = undefined;
-      }
-    }
-    return { site, title: title?.slice(0, 140), image };
-  } catch {
-    return base;
   }
+  return { site, title, image };
 }
 
 export function createApp(store: Store, secret: string) {
