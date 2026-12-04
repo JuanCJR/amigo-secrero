@@ -1,6 +1,7 @@
 import { createApp } from './app';
 import { createDOStore } from './doStore';
 import { ASSETS } from './assets.gen';
+import { proxyImage } from './imageProxy';
 
 interface Env {
   DATA: any; // KVNamespace (datos antiguos, solo lectura de respaldo)
@@ -43,8 +44,18 @@ const SECURITY = {
 };
 
 export default {
-  async fetch(req: Request, env: Env) {
+  async fetch(req: Request, env: Env, ctx?: { waitUntil(p: Promise<unknown>): void }) {
     const url = new URL(req.url);
+    // las imágenes no tocan datos: se atienden aquí, sin pasar por el Durable Object, y quedan en caché
+    if (url.pathname === '/api/img') {
+      const cache = (globalThis as any).caches?.default;
+      const key = new Request(url.toString(), { method: 'GET' });
+      const hit = cache && (await cache.match(key));
+      if (hit) return hit;
+      const res = await proxyImage(req);
+      if (cache && res.ok && req.method === 'GET') ctx?.waitUntil?.(cache.put(key, res.clone()));
+      return res;
+    }
     if (url.pathname.startsWith('/api/')) {
       // sin secreto no se puede cifrar el sorteo: mejor no atender
       if (!env.APP_SECRET || env.APP_SECRET.length < 32) return Response.json({ error: 'server' }, { status: 503 });
